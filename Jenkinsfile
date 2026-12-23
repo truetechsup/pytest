@@ -51,7 +51,12 @@ node('linux') {
 
     stage('Prepare test environment') {
         sh '''
-            python3.13 -m venv .venv
+            mkdir -p .tools
+            uv_archive=uv-x86_64-unknown-linux-gnu.tar.gz
+            curl -fsSL "https://github.com/astral-sh/uv/releases/download/0.8.22/$uv_archive" -o ".tools/$uv_archive"
+            tar -xzf ".tools/$uv_archive" -C .tools --strip-components=1 uv-x86_64-unknown-linux-gnu/uv
+            export UV_PYTHON_INSTALL_DIR="$PWD/.tools/python" UV_CACHE_DIR="$PWD/.tools/cache"
+            .tools/uv venv --managed-python --python 3.13 --seed .venv
             .venv/bin/python -m pip install --upgrade pip
             .venv/bin/python -m pip install testit-adapter-pytest
         '''
@@ -60,9 +65,13 @@ node('linux') {
                 set -euo pipefail
                 mkdir -p .caches
                 release_api=https://api.github.com/repos/testit-tms/sync-storage-public/releases/latest
-                download_url=$(curl -fsSL "$release_api" | jq -er '.assets[].browser_download_url | select(endswith("linux_amd64"))')
+                download_url=$(curl -fsSL "$release_api" | .venv/bin/python -c '
+import json, sys
+urls = (asset["browser_download_url"] for asset in json.load(sys.stdin)["assets"])
+print(next(url for url in urls if url.endswith("linux_amd64")))
+')
                 curl -fsSL "$download_url" -o .caches/syncstorage-linux-amd64
-                file .caches/syncstorage-linux-amd64 | grep -q 'ELF.*executable'
+                .venv/bin/python -c 'import sys; sys.exit(open(sys.argv[1], "rb").read(4) != bytes.fromhex("7f454c46"))' .caches/syncstorage-linux-amd64
                 chmod +x .caches/syncstorage-linux-amd64
             '''
         }
@@ -95,7 +104,7 @@ node('linux') {
                         kill -0 "$sync_pid"
                     fi
 
-                    links=$(jq -nc --arg url "$BUILD_URL" '[{url: $url, title: "Jenkins pipeline", type: "Related"}]')
+                    links=$(python -c 'import json, os; print(json.dumps([{"url": os.environ["BUILD_URL"], "title": "Jenkins pipeline", "type": "Related"}]))')
                     pytest_status=0
                     pytest . --testit \\
                         --tmsUrl="$TMS_URL" --tmsProjectId="$PROJECT_ID" \\

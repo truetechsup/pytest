@@ -50,7 +50,7 @@
 ### 2. Jenkins
 
 1. В **Manage Jenkins → Plugins** проверьте наличие **Pipeline**, **Git**, **Credentials Binding** и **Generic Webhook Trigger**. Последний принимает тот же JSON, который уже отправляет вебхук GitHub Actions. [Документация плагина](https://plugins.jenkins.io/generic-webhook-trigger/)
-2. В **Manage Jenkins → Nodes → ваш Linux-агент → Configure → Labels** добавьте метку `linux`. Для этого пайплайна нужен агент x86_64 с Git, Bash, `python3.13` с модулем `venv` и pip, а также `curl`, `jq` и `file`. Агенту нужен доступ к репозиторию, GitHub Releases, PyPI и серверу Test IT. На агенте должен быть свободен локальный TCP-порт `49152` для sync-storage. Сборки этой задачи Jenkins выполняет по очереди.
+2. В **Manage Jenkins → Nodes → ваш Linux-агент → Configure → Labels** добавьте метку `linux`. Пайплайн рассчитан на Linux x86_64 с glibc (например, Debian), Git, Bash, `curl`, `tar` и `gzip`. При каждой сборке задача скачивает uv и Python 3.13 в каталог `.tools` своей рабочей директории и устанавливает зависимости в `.venv`. Этот же агент можно использовать для Java-проектов. Агенту нужен доступ к репозиторию, GitHub Releases, PyPI и серверу Test IT. На агенте должен быть свободен локальный TCP-порт `49152` для sync-storage. Сборки этой задачи Jenkins выполняет по очереди.
 3. В **Manage Jenkins → Credentials** или в папке задачи создайте две записи **Secret text**. В поле **ID** укажите имена из таблицы.
 
    | ID | Что записать в Secret |
